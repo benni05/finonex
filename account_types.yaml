@@ -1,0 +1,13 @@
+# Concurrency mode per account type.
+# mode: exclusive | shared
+# max_holders: optional, shared only (omit for unlimited)
+types:
+  admin:
+    mode: exclusive
+  standard:
+    mode: exclusive
+  readonly:
+    mode: shared
+    max_holders: 10
+  viewer:
+    mode: shared
