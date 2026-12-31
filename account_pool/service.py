@@ -90,7 +90,7 @@ class PoolService:
 
             # Check all items first: "never possible" must win over "try again".
             for item in request.items:
-                self._check_capacity(tx, generation, item)
+                self._check_request_fits_inventory(tx, generation, item)
 
             rows = []
             for item in request.items:
@@ -128,7 +128,7 @@ class PoolService:
         row = tx.execute("SELECT current_generation FROM meta").fetchone()
         return row["current_generation"] if row else None
 
-    def _check_capacity(self, tx: sqlite3.Connection, generation: int, item: LeaseItem) -> None:
+    def _check_request_fits_inventory(self, tx: sqlite3.Connection, generation: int, item: LeaseItem) -> None:
         total = tx.execute(
             "SELECT COUNT(*) FROM accounts WHERE generation = ? AND type = ?",
             (generation, item.type),
