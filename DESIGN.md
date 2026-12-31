@@ -13,7 +13,7 @@ Leases pre-provisioned test accounts to concurrent suites and recovers abandoned
 
 - `POST /leases` (+ `Idempotency-Key`): `{run_id, ttl_seconds, items: [{type, count}]}` → `{lease_id, expires_at, accounts: [{account_id, type, payload}]}`
 - `POST /leases/{id}/heartbeat` → `{expires_at}`
-- `DELETE /leases/{id}`: release, optionally with `broken_account_ids`
+- `DELETE /leases/{id}`: release, optionally with `broken_account_ids` → `{lease_id, broken_marked}`
 - `DELETE /runs/{run_id}/leases`: release all of a run's leases
 - `PUT /inventory`: `{generation_id, accounts}`
 - `GET /pool/status`: free, held and broken counts per type

@@ -69,3 +69,14 @@ class ReleaseResponse(BaseModel):
 
 class RunReleaseResponse(BaseModel):
     released: int
+
+
+class TypeStatus(BaseModel):
+    free: int  # usable, with no holder
+    held: int  # usable, with at least one holder
+    broken: int
+
+
+class PoolStatusResponse(BaseModel):
+    generation_id: int
+    types: dict[str, TypeStatus]

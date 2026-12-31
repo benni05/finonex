@@ -16,6 +16,7 @@ from .models import (
     InventoryResponse,
     LeaseRequest,
     LeaseResponse,
+    PoolStatusResponse,
     ReleaseRequest,
     ReleaseResponse,
     RunReleaseResponse,
@@ -80,5 +81,9 @@ def create_app(
     @app.delete("/runs/{run_id:path}/leases", response_model=RunReleaseResponse)
     def release_run(run_id: str):
         return RunReleaseResponse(released=service.release_run(run_id))
+
+    @app.get("/pool/status", response_model=PoolStatusResponse)
+    def pool_status():
+        return service.status()
 
     return app

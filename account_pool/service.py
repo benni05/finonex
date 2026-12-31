@@ -23,7 +23,15 @@ from .errors import (
     UnknownLease,
     UnknownType,
 )
-from .models import Account, InventoryResponse, LeaseItem, LeaseRequest, LeaseResponse
+from .models import (
+    Account,
+    InventoryResponse,
+    LeaseItem,
+    LeaseRequest,
+    LeaseResponse,
+    PoolStatusResponse,
+    TypeStatus,
+)
 
 # The single definition of an account that may be handed out at all.
 # Add future permanent conditions here; "held right now" does not belong here.
@@ -33,9 +41,8 @@ USABLE = "broken = 0"
 # Keep in step with _ensure_active, which also says why a lease is not active.
 ACTIVE_LEASE = "generation = :generation AND released_at IS NULL AND expires_at > :now"
 
-# Accounts of one type that can take another holder, least loaded first.
-# :max_holders is NULL for unlimited.
-AVAILABLE_ACCOUNTS = f"""
+# How many active leases hold each account. Accounts nobody holds are absent.
+HOLDS = f"""
 WITH holds AS (
     SELECT la.account_id, COUNT(*) AS holders
     FROM leases l
@@ -43,6 +50,12 @@ WITH holds AS (
     WHERE {ACTIVE_LEASE}
     GROUP BY la.account_id
 )
+"""
+
+# Accounts of one type that can take another holder, least loaded first.
+# :max_holders is NULL for unlimited.
+AVAILABLE_ACCOUNTS = f"""
+{HOLDS}
 SELECT a.account_id, a.type, a.payload
 FROM accounts a
 LEFT JOIN holds h ON h.account_id = a.account_id
@@ -52,6 +65,20 @@ WHERE a.generation = :generation
   AND (:max_holders IS NULL OR COALESCE(h.holders, 0) < :max_holders)
 ORDER BY COALESCE(h.holders, 0), a.account_id
 LIMIT :count
+"""
+
+# Each account is counted once: broken, else held by someone, else free.
+STATUS_BY_TYPE = f"""
+{HOLDS}
+SELECT a.type,
+       SUM({USABLE} AND h.account_id IS NULL) AS free,
+       SUM({USABLE} AND h.account_id IS NOT NULL) AS held,
+       SUM(NOT ({USABLE})) AS broken
+FROM accounts a
+LEFT JOIN holds h ON h.account_id = a.account_id
+WHERE a.generation = :generation
+GROUP BY a.type
+ORDER BY a.type
 """
 
 
@@ -184,6 +211,19 @@ class PoolService:
                 {"now": now, "run_id": run_id, "generation": self._current_generation(tx)},
             )
         return cursor.rowcount
+
+    def status(self) -> PoolStatusResponse:
+        with self.db.transaction() as tx:
+            now = self.clock.now()
+            generation = self._current_generation(tx)
+            if generation is None:
+                raise NoInventory("no inventory was loaded yet")
+            rows = tx.execute(STATUS_BY_TYPE, {"generation": generation, "now": now}).fetchall()
+        return PoolStatusResponse(
+            generation_id=generation,
+            types={r["type"]: TypeStatus(free=r["free"], held=r["held"], broken=r["broken"])
+                   for r in rows},
+        )
 
     def _mark_broken(self, tx, lease_id: str, generation: int, account_ids: list[str]) -> None:
         held = {
