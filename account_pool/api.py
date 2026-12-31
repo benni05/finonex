@@ -1,7 +1,7 @@
 """HTTP layer. Run with: uvicorn --factory account_pool.api:create_app"""
 import os
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -11,11 +11,14 @@ from .config import load_config
 from .db import Database
 from .errors import PoolError
 from .models import (
+    HeartbeatResponse,
     InventoryRequest,
     InventoryResponse,
     LeaseRequest,
     LeaseResponse,
+    ReleaseRequest,
     ReleaseResponse,
+    RunReleaseResponse,
 )
 from .service import PoolService
 
@@ -54,12 +57,28 @@ def create_app(
         return service.replace_inventory(body.generation_id, body.accounts)
 
     @app.post("/leases", status_code=201, response_model=LeaseResponse)
-    def allocate(body: LeaseRequest):
-        return service.allocate(body)
+    def allocate(
+        body: LeaseRequest,
+        response: Response,
+        idempotency_key: str | None = Header(default=None, min_length=1),
+    ):
+        lease, created = service.allocate(body, idempotency_key)
+        if not created:
+            response.status_code = 200  # a retry: nothing new was allocated
+        return lease
+
+    @app.post("/leases/{lease_id}/heartbeat", response_model=HeartbeatResponse)
+    def heartbeat(lease_id: str):
+        return HeartbeatResponse(expires_at=service.heartbeat(lease_id))
 
     @app.delete("/leases/{lease_id}", response_model=ReleaseResponse)
-    def release(lease_id: str):
-        service.release(lease_id)
-        return ReleaseResponse(lease_id=lease_id)
+    def release(lease_id: str, body: ReleaseRequest | None = None):
+        marked = service.release(lease_id, body.broken_account_ids if body else None)
+        return ReleaseResponse(lease_id=lease_id, broken_marked=marked)
+
+    # ":path" because a run_id may contain slashes.
+    @app.delete("/runs/{run_id:path}/leases", response_model=RunReleaseResponse)
+    def release_run(run_id: str):
+        return RunReleaseResponse(released=service.release_run(run_id))
 
     return app

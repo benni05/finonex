@@ -2,25 +2,7 @@
 readonly is shared (max 10 holders), viewer is shared without a limit."""
 import pytest
 
-
-def load(client, generation=1, **counts):
-    accounts = [
-        {"account_id": f"{account_type}-{i}", "type": account_type}
-        for account_type, count in counts.items()
-        for i in range(count)
-    ]
-    response = client.put("/inventory", json={"generation_id": generation, "accounts": accounts})
-    assert response.status_code == 200, response.text
-
-
-def allocate(client, ttl=60, **counts):
-    items = [{"type": t, "count": n} for t, n in counts.items()]
-    return client.post("/leases", json={"run_id": "run-1", "ttl_seconds": ttl, "items": items})
-
-
-def ids(response):
-    assert response.status_code == 201, response.text
-    return [account["account_id"] for account in response.json()["accounts"]]
+from helpers import allocate, ids, load
 
 
 def test_exclusive_account_is_not_given_twice(client):

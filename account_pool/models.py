@@ -52,5 +52,20 @@ class LeaseResponse(BaseModel):
     accounts: list[Account]
 
 
+class HeartbeatResponse(BaseModel):
+    expires_at: float
+
+
+class ReleaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    broken_account_ids: list[str] = Field(default_factory=list)
+
+
 class ReleaseResponse(BaseModel):
     lease_id: str
+    broken_marked: list[str]  # empty if the lease was no longer active
+
+
+class RunReleaseResponse(BaseModel):
+    released: int

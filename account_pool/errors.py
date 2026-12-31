@@ -48,3 +48,31 @@ class NoInventory(PoolError):
 class UnknownLease(PoolError):
     status = 404
     code = "LEASE_NOT_FOUND"
+
+
+class IdempotencyKeyReused(PoolError):
+    status = 422
+    code = "IDEMPOTENCY_KEY_REUSED"
+
+
+class LeaseNotActive(PoolError):
+    """The accounts of this lease can no longer be used."""
+
+    status = 410
+
+
+class LeaseReleased(LeaseNotActive):
+    code = "LEASE_RELEASED"
+
+
+class LeaseExpired(LeaseNotActive):
+    code = "LEASE_EXPIRED"
+
+
+class InventoryReplaced(LeaseNotActive):
+    code = "INVENTORY_REPLACED"
+
+
+class AccountNotInLease(PoolError):
+    status = 422
+    code = "ACCOUNT_NOT_IN_LEASE"

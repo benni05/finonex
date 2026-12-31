@@ -57,3 +57,20 @@ def test_rejected_inventory_keeps_the_previous_one(client, db_path, body, code):
     assert response.status_code == 422
     assert response.json()["code"] == code
     assert stored(db_path) == [(1, "a")]
+
+
+def test_replacement_deactivates_open_leases(client):
+    client.put("/inventory", json=inventory(1, "a"))
+    request = {"run_id": "run-1", "items": [{"type": "standard", "count": 1}]}
+    old = client.post("/leases", json=request).json()["lease_id"]
+
+    client.put("/inventory", json=inventory(2, "a"))
+    new = client.post("/leases", json=request)
+    release = client.request("DELETE", f"/leases/{old}", json={"broken_account_ids": ["a"]})
+
+    assert new.status_code == 201
+    assert release.status_code == 200  # a no-op
+    assert client.post(f"/leases/{old}/heartbeat").json()["code"] == "INVENTORY_REPLACED"
+    assert client.post(f"/leases/{new.json()['lease_id']}/heartbeat").status_code == 200
+    client.delete(f"/leases/{new.json()['lease_id']}")
+    assert client.post("/leases", json=request).status_code == 201  # "a" was not marked
