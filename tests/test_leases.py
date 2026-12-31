@@ -130,3 +130,32 @@ def test_new_inventory_ignores_old_leases(client):
     assert ids(allocate(client, standard=1)) == ["standard-0"]
     assert client.delete(f"/leases/{old}").status_code == 200
     assert allocate(client, standard=1).status_code == 409
+
+
+def test_allocation_returns_payload_and_expiry(client, clock):
+    account = {"account_id": "standard-0", "type": "standard", "payload": {"username": "u0"}}
+    client.put("/inventory", json={"generation_id": 1, "accounts": [account]})
+
+    lease = allocate(client, ttl=30, standard=1).json()
+
+    assert lease["accounts"] == [account]
+    assert lease["expires_at"] == clock.now() + 30
+
+
+def test_releasing_a_shared_lease_frees_only_its_own_slot(client):
+    load(client, readonly=1)
+    leases = [allocate(client, readonly=1).json()["lease_id"] for _ in range(10)]
+
+    client.delete(f"/leases/{leases[0]}")
+
+    assert allocate(client, readonly=1).status_code == 201
+    assert allocate(client, readonly=1).status_code == 409
+
+
+@pytest.mark.parametrize("ttl", [0, 601], ids=["too-short", "too-long"])
+def test_ttl_out_of_range_is_rejected(client, ttl):
+    load(client, standard=1)
+    response = allocate(client, ttl=ttl, standard=1)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "INVALID_REQUEST"
