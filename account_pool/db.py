@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS leases (
     released_at     REAL
 );
 CREATE INDEX IF NOT EXISTS leases_by_run ON leases (run_id);
+CREATE INDEX IF NOT EXISTS unreleased_leases ON leases (generation, expires_at)
+    WHERE released_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS lease_accounts (
     lease_id   TEXT NOT NULL REFERENCES leases (lease_id),

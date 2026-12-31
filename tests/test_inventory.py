@@ -37,7 +37,7 @@ def test_older_generation_is_rejected(client, db_path):
     response = client.put("/inventory", json=inventory(1, "b"))
 
     assert response.status_code == 409
-    assert response.json()["code"] == "STALE_GENERATION"
+    assert response.json()["code"] == "INVENTORY_GENERATION_TOO_OLD"
     assert stored(db_path) == [(2, "a")]
 
 

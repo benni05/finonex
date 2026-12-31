@@ -10,7 +10,13 @@ from .clock import Clock, SystemClock
 from .config import load_config
 from .db import Database
 from .errors import PoolError
-from .models import InventoryRequest, InventoryResponse
+from .models import (
+    InventoryRequest,
+    InventoryResponse,
+    LeaseRequest,
+    LeaseResponse,
+    ReleaseResponse,
+)
 from .service import PoolService
 
 
@@ -46,5 +52,14 @@ def create_app(
     @app.put("/inventory", response_model=InventoryResponse)
     def replace_inventory(body: InventoryRequest):
         return service.replace_inventory(body.generation_id, body.accounts)
+
+    @app.post("/leases", status_code=201, response_model=LeaseResponse)
+    def allocate(body: LeaseRequest):
+        return service.allocate(body)
+
+    @app.delete("/leases/{lease_id}", response_model=ReleaseResponse)
+    def release(lease_id: str):
+        service.release(lease_id)
+        return ReleaseResponse(lease_id=lease_id)
 
     return app

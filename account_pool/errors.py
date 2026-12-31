@@ -13,9 +13,38 @@ class PoolError(Exception):
 
 class StaleGeneration(PoolError):
     status = 409
-    code = "STALE_GENERATION"
+    code = "INVENTORY_GENERATION_TOO_OLD"
 
 
 class InvalidInventory(PoolError):
     status = 422
     code = "INVALID_INVENTORY"
+
+
+class UnknownType(PoolError):
+    status = 422
+    code = "UNKNOWN_ACCOUNT_TYPE"
+
+
+class ExceedsCapacity(PoolError):
+    """The request can never succeed with the current inventory."""
+
+    status = 422
+    code = "REQUEST_EXCEEDS_INVENTORY"
+
+
+class PoolExhausted(PoolError):
+    """Not enough free accounts right now. Retrying later may succeed."""
+
+    status = 409
+    code = "NOT_ENOUGH_FREE_ACCOUNTS"
+
+
+class NoInventory(PoolError):
+    status = 503
+    code = "INVENTORY_NOT_LOADED"
+
+
+class UnknownLease(PoolError):
+    status = 404
+    code = "LEASE_NOT_FOUND"

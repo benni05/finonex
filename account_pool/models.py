@@ -1,7 +1,7 @@
 """Request and response bodies."""
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Account(BaseModel):
@@ -22,3 +22,35 @@ class InventoryRequest(BaseModel):
 class InventoryResponse(BaseModel):
     generation_id: int
     accounts: int
+
+
+class LeaseItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: str = Field(min_length=1)
+    count: int = Field(ge=1)
+
+
+class LeaseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str = Field(min_length=1)
+    ttl_seconds: int = Field(default=60, ge=1, le=600)
+    items: list[LeaseItem] = Field(min_length=1)
+
+    @field_validator("items")
+    @classmethod
+    def one_item_per_type(cls, items: list[LeaseItem]) -> list[LeaseItem]:
+        if len({item.type for item in items}) != len(items):
+            raise ValueError("each type may appear only once")
+        return items
+
+
+class LeaseResponse(BaseModel):
+    lease_id: str
+    expires_at: float
+    accounts: list[Account]
+
+
+class ReleaseResponse(BaseModel):
+    lease_id: str
